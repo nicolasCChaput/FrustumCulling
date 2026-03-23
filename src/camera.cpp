@@ -55,9 +55,9 @@ void Camera::handleEvents() {
     // Then handle events
     ImGuiIO &imguiIO = ImGui::GetIO();
 
-    if (ImGui::IsKeyDown(ImGuiKey_Z)) { moveFront(1); }
+    if (ImGui::IsKeyDown(ImGuiKey_W)) { moveFront(1); }
     if (ImGui::IsKeyDown(ImGuiKey_S)) { moveFront(-1); }
-    if (ImGui::IsKeyDown(ImGuiKey_Q)) { moveRight(-1); }
+    if (ImGui::IsKeyDown(ImGuiKey_A)) { moveRight(-1); }
     if (ImGui::IsKeyDown(ImGuiKey_D)) { moveRight(1); }
     if (ImGui::IsKeyDown(ImGuiKey_R)) { moveUp(1); }
     if (ImGui::IsKeyDown(ImGuiKey_F)) { moveUp(-1); }
