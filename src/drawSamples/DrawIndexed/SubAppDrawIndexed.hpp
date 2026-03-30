@@ -63,7 +63,15 @@ public:
         m_pipelineDesc.setUBO(&m_viewUbo, "viewUbo");
 
         // Load a single brick model
-        TriangleData triData = TriangleMeshLoader::loadTriangleData("models/Brick1.obj");
+        // Créer un tableau<TriangleData> dans lequel on intègre chaque objet. Pour l'instant, on a que triData qui est notre seule et unique brique
+
+        /* Il serait possible d'intégrer cette portion dans une fonction externe à ce processus */
+
+        std::vector<TriangleData> objects;
+
+        for (int i = 0; i < 200; i++) {
+            TriangleData triData = TriangleMeshLoader::loadTriangleData("models/Brick1.obj");
+        }
 
         std::vector<DrawIndexedSampleData::Vertex> vertices;
         vertices.reserve(triData.position.size());
@@ -78,6 +86,13 @@ public:
         createAndUploadBuffer(*renderer(), m_indexBuffer, triData.indices, "DrawIndexed Index Buffer");
 
         m_indexCount = static_cast<uint32_t>(triData.indices.size());
+    }
+
+    void createTable(TriangleData triData) {
+        setupGeometryBuffer (triData.); // sets buffer
+        setMatrix (obj.matrix); // sets matrix
+        glDrawElementsIndirect(GL_TRIANGLES,GL_UNSIGNED_INT,0);
+
     }
 
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
