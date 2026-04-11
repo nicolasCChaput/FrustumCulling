@@ -51,20 +51,59 @@ public:
         m_pipelineDesc.init({m_shaderPath + "draw_indexed.vert", m_shaderPath + "draw_indexed.frag"});
 
         std::vector<RHI::VertexInputBinding> bindings = {
-            {0, sizeof(DrawIndexedSampleData::Vertex), RHI::VertexInputRate::eVertex}
+            {0, sizeof(DrawIndexedSampleData::Vertex), RHI::VertexInputRate::eVertex  },
+            {1, sizeof(BrickMatrix),                   RHI::VertexInputRate::eInstance}
         };
+
+        /*
         std::vector<RHI::VertexInputAttribute> attributes = {
             {0, 0, RHI::Format::eR32G32B32SF, (uint32_t)offsetof(DrawIndexedSampleData::Vertex, pos)},
             {1, 0, RHI::Format::eR32G32B32SF, (uint32_t)offsetof(DrawIndexedSampleData::Vertex, normal)}
         };
+        */
+            
+        std::vector<RHI::VertexInputAttribute> attributes = {
+            // vertex
+            {0, 0, RHI::Format::eR32G32B32SF, offsetof(DrawIndexedSampleData::Vertex, pos)},
+            {1, 0, RHI::Format::eR32G32B32SF, offsetof(DrawIndexedSampleData::Vertex, normal)},
+
+            // matrice (4 vec4)
+            {2, 1, RHI::Format::eR32G32B32A32SF, 0},
+            {3, 1, RHI::Format::eR32G32B32A32SF, sizeof(Vec4f)},
+            {4, 1, RHI::Format::eR32G32B32A32SF, 2 * sizeof(Vec4f)},
+            {5, 1, RHI::Format::eR32G32B32A32SF, 3 * sizeof(Vec4f)}
+        };
+
         m_pipelineDesc.setVertexInput(bindings, attributes);
 
         renderer()->createPipeline(m_pipelineDesc);
         m_pipelineDesc.setUBO(&m_viewUbo, "viewUbo");
-
+        
         // Load brick model
         //TriangleData triData = TriangleMeshLoader::loadTriangleData("models/Brick1.obj");
         
+        int width = 20;
+        int height = 10;
+        float spacing = 1.2f; // espace entre briques
+
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+
+                Vec3f pos = Vec3f(
+                    x * spacing,
+                    y * spacing,
+                    0.0f);
+
+                Mat4f model = Mat4f(1.0f);
+                model = glm::translate(model, pos);
+
+                m_matrices.push_back({model});
+            }
+        }
+
+        m_instanceBuffer.specialUsage = RHI::Usage::eVertex;
+        createAndUploadBuffer(*renderer(), m_instanceBuffer, m_matrices, "Instance Buffer");
+
         // On load nos modèles de brique
         std::vector<std::string> brickFiles = {
             "models/Brick1.obj",
@@ -96,6 +135,7 @@ public:
 
             m_bricks.push_back(brick);
         }
+        
         /*
         std::vector<DrawIndexedSampleData::Vertex> vertices;
         vertices.reserve(triData.position.size());
@@ -124,11 +164,13 @@ public:
         RHI::CommandList commandList;
         commandList.bindPipeline(&m_pipelineDesc);
 
+        commandList.useVertexBuffer(1, 0, &m_instanceBuffer);
+
         // On render chaqu'une de nos briques
         for (auto &brick : m_bricks) {
             commandList.useVertexBuffer(0, 0, &brick.vertexBuffer);
             commandList.useIndexBuffer(0, RHI::IndexType::eUint32, &brick.indexBuffer);
-            commandList.drawIndexed(brick.indexCount, 1, 0, 0, 0);
+            commandList.drawIndexed(brick.indexCount, m_matrices.size(), 0, 0, 0);
         }
 
         /*
@@ -136,6 +178,7 @@ public:
         commandList.useIndexBuffer(0, RHI::IndexType::eUint32, &m_indexBuffer);
         commandList.drawIndexed(m_indexCount, 1, 0, 0, 0);
         */
+        
 
         renderer()->compileAndUseCommandList(commandList);
     }
@@ -164,6 +207,18 @@ private:
     };
 
     std::vector<BrickGPU> m_bricks;
+
+    /*******/
+
+
+    /*** Matrice de nos plusieurs briques ***/
+
+    struct BrickMatrix {
+        Mat4f model;
+    };
+
+    std::vector<BrickMatrix> m_matrices;
+    RHI::BufferDesc m_instanceBuffer;
 
     /*******/
 
