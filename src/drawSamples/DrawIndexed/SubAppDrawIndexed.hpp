@@ -51,6 +51,7 @@ public:
         renderer()->addShaderIncludePaths(m_shaderPath);
         m_pipelineDesc.init({m_shaderPath + "draw_indexed.vert", m_shaderPath + "draw_indexed.frag"});
 
+
         /*** Ajout d'un deuxième binding pour supporter l'instancing ***/
         std::vector<RHI::VertexInputBinding> bindings = {
             {0, sizeof(DrawIndexedSampleData::Vertex), RHI::VertexInputRate::eVertex  }, // données de vertex (position, normale)
@@ -58,7 +59,8 @@ public:
         };
         /*******/
             
-        /*** Attributs de vertex classiques + ajout de la matrice modèle par instance ***/
+
+        /*** Attributs des vertex classiques + ajout de la matrice modèle par instance ***/
         std::vector<RHI::VertexInputAttribute> attributes = {
             // vertex (pré-existant) (location 0 et 1)
             {0, 0, RHI::Format::eR32G32B32SF, offsetof(DrawIndexedSampleData::Vertex, pos)},
@@ -68,14 +70,19 @@ public:
             {2, 1, RHI::Format::eR32G32B32A32SF, 0},
             {3, 1, RHI::Format::eR32G32B32A32SF, sizeof(Vec4f)},
             {4, 1, RHI::Format::eR32G32B32A32SF, 2 * sizeof(Vec4f)},
-            {5, 1, RHI::Format::eR32G32B32A32SF, 3 * sizeof(Vec4f)}
+            {5, 1, RHI::Format::eR32G32B32A32SF, 3 * sizeof(Vec4f)},
+
+            // couleur (location 6)
+            {6, 1, RHI::Format::eR32G32B32A32SF, 4 * sizeof(Vec4f)}
         };
         /*******/
+
 
         m_pipelineDesc.setVertexInput(bindings, attributes);
 
         renderer()->createPipeline(m_pipelineDesc);
         m_pipelineDesc.setUBO(&m_viewUbo, "viewUbo");
+
 
         /*** Localisation des modèles de briques ***/
         std::vector<std::string> brickFiles = {
@@ -86,9 +93,37 @@ public:
             "models/Brick5.obj"};
         /*******/
 
+
+        // Définitions pour les espacements entre les briques
+        float totalX = 0.0f;
+        float totalY = 0.0f;
+        float totalZ = 0.0f;
+        int brickCount = 0;
+
+
         /*** Chargement de chaque modèle de brique et création de leurs buffer GPU ***/
         for (const auto &file : brickFiles) {
             TriangleData triData = TriangleMeshLoader::loadTriangleData(file);
+    
+            /*** Calcul de la taille moyenne des briques ***/
+            Vec3f min = Vec3f(FLT_MAX);
+            Vec3f max = Vec3f(-FLT_MAX);
+
+            for (const auto &p : triData.position) {
+                min = glm::min(min, Vec3f(p));
+                max = glm::max(max, Vec3f(p));
+            }
+
+            Vec3f size = max - min;
+
+            // Accumuler les espacements
+            totalX += size.x;
+            totalY += size.y;
+            totalZ += size.z;
+
+            brickCount++;
+            /*******/
+
 
             std::vector<DrawIndexedSampleData::Vertex> vertices;
             vertices.reserve(triData.position.size());
@@ -114,6 +149,7 @@ public:
         }
         /*******/
 
+
         /*** Randomizer pour avoir différents type de brique (parmi nos modèles) ***/
         // Fournit par l'IA générative
         std::random_device rd;
@@ -121,41 +157,81 @@ public:
         std::uniform_int_distribution<> dist(0, m_bricks.size() - 1);
         /*******/
 
+
         m_instancesPerBrick.resize(m_bricks.size());
         m_instanceBuffers.resize(m_bricks.size());
 
         int width = 10; // Nbre de brique en x
         int height = 10; // Nbre de brique en y
-        float spacing = 3.0f; // espace entre briques
+        int depth = 5; // Nbre de brique en z
+        std::uniform_real_distribution<float> colorDist(0.0f, 1.0f);
 
-        /*** Création de notre grille 2D de briques ***/
+
+        /*** Calcul de l'espace entre briques ***/
+        float avgX = totalX / brickCount;
+        float avgY = totalY / brickCount;
+        float avgZ = totalZ / brickCount;
+
+        // Marge
+        float marginX = 0.0f; // 0.01f * avgX;
+        float marginY = 0.0f; // 0.01f * avgY;
+        float marginZ = 0.0f; // 0.01f * avgZ;
+
+        float spacingX = avgX + marginX;
+        float spacingY = avgY + marginY;
+        float spacingZ = avgZ + marginZ;
+        /*******/
+
+
+        /*** Création de notre grille 3D de briques ***/
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
+                for (int z = 0; z < depth; z++) {
 
-                Vec3f pos = Vec3f(x * spacing, y * spacing, 0.0f);
+                    // Garder seulement la surface externe de notre cube (faire quatre murs)
+                    if (x == 0 || x == width - 1 || // mur court
+                        z == 0 || z == depth - 1 || // mur long
+                        y == 0) // sol
+                        {
 
-                // Transformation de position dans la grille
-                Mat4f model = glm::translate(Mat4f(1.0f), pos);
+                        // Centrer la boîte avec l'espacement approprié
+                        Vec3f pos = Vec3f(
+                            (x - width / 2) * spacingX,
+                            (y - height / 2) * spacingY,
+                            (z - depth / 2) * spacingZ);
 
-                BrickInstance instance;
+                        // Transformation de position dans la grille
+                        Mat4f model = glm::translate(Mat4f(1.0f), pos);
 
-                instance.matrix.m0 = model[0];
-                instance.matrix.m1 = model[1];
-                instance.matrix.m2 = model[2];
-                instance.matrix.m3 = model[3];
+                        BrickInstance instance;
+                        instance.matrix.m0 = model[0];
+                        instance.matrix.m1 = model[1];
+                        instance.matrix.m2 = model[2];
+                        instance.matrix.m3 = model[3];
 
-                instance.brickTypeIndex = dist(gen);
+                        // couleur aléatoire
+                        instance.matrix.color = Vec4f(
+                            colorDist(gen),
+                            colorDist(gen),
+                            colorDist(gen),
+                            1.0f);
 
-                m_instances.push_back(instance);
+                        instance.brickTypeIndex = dist(gen);
+
+                        m_instances.push_back(instance);
+                    }
+                }
             }
         }
         /*******/
         
+
         /*** Grouper les instances par type = un seul draw call par type de brique ***/
         for (const auto &inst : m_instances) {
             m_instancesPerBrick[inst.brickTypeIndex].push_back(inst.matrix);
         }
         /*******/
+
 
         /*** Création d'un buffer GPU par type de brique ***/
         for (size_t i = 0; i < m_bricks.size(); i++) {
@@ -182,6 +258,7 @@ public:
         RHI::CommandList commandList;
         commandList.bindPipeline(&m_pipelineDesc);
         
+
         /*** Pour chaque type de brique, 1 draw call pour toutes les instance de ce type de brique***/
         for (size_t i = 0; i < m_bricks.size(); i++) {
 
@@ -200,6 +277,7 @@ public:
         }
         /*******/
     
+
         renderer()->compileAndUseCommandList(commandList);
     }
 
@@ -218,6 +296,7 @@ private:
     DrawIndexedSampleData::ViewUBO m_viewUbo;
     RHI::PipelineDesc m_pipelineDesc;
 
+
     /*** Structure GPU contenant nos buffers et notre nombre d'indices pour une certaine brique ***/
     struct BrickGPU {
         RHI::BufferDesc vertexBuffer;
@@ -228,14 +307,17 @@ private:
     std::vector<BrickGPU> m_bricks;
     /*******/
 
+
     /*** Structure de notre matrice de briques 4x4 envoyé au GPU ***/
     struct BrickMatrix {
         Vec4f m0;
         Vec4f m1;
         Vec4f m2;
         Vec4f m3;
+        Vec4f color;
     };
     /*******/
+
 
     /*** Structure de l'instance d'une brique dans la scène ***/
     struct BrickInstance {
@@ -243,6 +325,7 @@ private:
         uint32_t brickTypeIndex; // type de brique utilisé
     };
     /*******/
+
 
     // std::vector<BrickMatrix> m_matrices;
     std::vector<BrickInstance> m_instances;

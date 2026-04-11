@@ -20,10 +20,11 @@ layout(location = 3) in vec4 m1;
 layout(location = 4) in vec4 m2;
 layout(location = 5) in vec4 m3;
 
+// Pour la gestion des couleurs
+layout(location = 6) in vec4 inColor;
+layout(location = 1) out vec4 fragColor;
+
 void main() {
-    // gl_Position = viewUbo.projection * viewUbo.view * vec4(inPosition, 1.0);
-    // fragNormal = inNormal;
-    //mat4 model = mat4(m0, m1, m2, m3);
     mat4 model = mat4(
         m0,
         m1,
@@ -31,4 +32,6 @@ void main() {
         m3
     );
     gl_Position = viewUbo.projection * viewUbo.view * model * vec4(inPosition, 1.0);
+
+    fragColor = inColor;
 }
