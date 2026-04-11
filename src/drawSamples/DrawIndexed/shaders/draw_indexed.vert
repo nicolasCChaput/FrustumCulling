@@ -23,6 +23,12 @@ layout(location = 5) in vec4 m3;
 void main() {
     // gl_Position = viewUbo.projection * viewUbo.view * vec4(inPosition, 1.0);
     // fragNormal = inNormal;
-    mat4 model = mat4(m0, m1, m2, m3);
+    //mat4 model = mat4(m0, m1, m2, m3);
+    mat4 model = mat4(
+        m0,
+        m1,
+        m2,
+        m3
+    );
     gl_Position = viewUbo.projection * viewUbo.view * model * vec4(inPosition, 1.0);
 }

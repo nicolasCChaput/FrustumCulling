@@ -84,7 +84,7 @@ public:
         
         int width = 20;
         int height = 10;
-        float spacing = 1.2f; // espace entre briques
+        float spacing = 3.0f; // espace entre briques
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -97,7 +97,13 @@ public:
                 Mat4f model = Mat4f(1.0f);
                 model = glm::translate(model, pos);
 
-                m_matrices.push_back({model});
+                BrickMatrix bm;
+                bm.m0 = model[0];
+                bm.m1 = model[1];
+                bm.m2 = model[2];
+                bm.m3 = model[3];
+
+                m_matrices.push_back(bm);
             }
         }
 
@@ -214,7 +220,10 @@ private:
     /*** Matrice de nos plusieurs briques ***/
 
     struct BrickMatrix {
-        Mat4f model;
+        Vec4f m0;
+        Vec4f m1;
+        Vec4f m2;
+        Vec4f m3;
     };
 
     std::vector<BrickMatrix> m_matrices;
