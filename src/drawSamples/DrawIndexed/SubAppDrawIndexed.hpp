@@ -62,9 +62,41 @@ public:
         renderer()->createPipeline(m_pipelineDesc);
         m_pipelineDesc.setUBO(&m_viewUbo, "viewUbo");
 
-        // Load a single brick model
-        TriangleData triData = TriangleMeshLoader::loadTriangleData("models/Brick1.obj");
+        // Load brick model
+        //TriangleData triData = TriangleMeshLoader::loadTriangleData("models/Brick1.obj");
+        
+        // On load nos modèles de brique
+        std::vector<std::string> brickFiles = {
+            "models/Brick1.obj",
+            "models/Brick2.obj",
+            "models/Brick3.obj",
+            "models/Brick4.obj",
+            "models/Brick5.obj"};
 
+        for (const auto &file : brickFiles) {
+            TriangleData triData = TriangleMeshLoader::loadTriangleData(file);
+
+            std::vector<DrawIndexedSampleData::Vertex> vertices;
+            vertices.reserve(triData.position.size());
+
+            for (size_t v = 0; v < triData.position.size(); v++) {
+                vertices.push_back({Vec3f(triData.position[v]),
+                                    Vec3f(triData.normal[v])});
+            }
+
+            BrickGPU brick;
+
+            brick.vertexBuffer.specialUsage = RHI::Usage::eVertex;
+            createAndUploadBuffer(*renderer(), brick.vertexBuffer, vertices, file + " VB");
+
+            brick.indexBuffer.specialUsage = RHI::Usage::eIndex;
+            createAndUploadBuffer(*renderer(), brick.indexBuffer, triData.indices, file + " IB");
+
+            brick.indexCount = static_cast<uint32_t>(triData.indices.size());
+
+            m_bricks.push_back(brick);
+        }
+        /*
         std::vector<DrawIndexedSampleData::Vertex> vertices;
         vertices.reserve(triData.position.size());
         for (size_t v = 0; v < triData.position.size(); v++) {
@@ -78,6 +110,7 @@ public:
         createAndUploadBuffer(*renderer(), m_indexBuffer, triData.indices, "DrawIndexed Index Buffer");
 
         m_indexCount = static_cast<uint32_t>(triData.indices.size());
+        */
     }
 
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
@@ -90,9 +123,19 @@ public:
 
         RHI::CommandList commandList;
         commandList.bindPipeline(&m_pipelineDesc);
+
+        // On render chaqu'une de nos briques
+        for (auto &brick : m_bricks) {
+            commandList.useVertexBuffer(0, 0, &brick.vertexBuffer);
+            commandList.useIndexBuffer(0, RHI::IndexType::eUint32, &brick.indexBuffer);
+            commandList.drawIndexed(brick.indexCount, 1, 0, 0, 0);
+        }
+
+        /*
         commandList.useVertexBuffer(0, 0, &m_vertexBuffer);
         commandList.useIndexBuffer(0, RHI::IndexType::eUint32, &m_indexBuffer);
         commandList.drawIndexed(m_indexCount, 1, 0, 0, 0);
+        */
 
         renderer()->compileAndUseCommandList(commandList);
     }
@@ -111,8 +154,19 @@ private:
     Camera m_camera;
     DrawIndexedSampleData::ViewUBO m_viewUbo;
     RHI::PipelineDesc m_pipelineDesc;
-    RHI::BufferDesc m_vertexBuffer;
-    RHI::BufferDesc m_indexBuffer;
+
+    /*** Structure BrickGPU ***/
+
+    struct BrickGPU {
+        RHI::BufferDesc vertexBuffer;
+        RHI::BufferDesc indexBuffer;
+        uint32_t indexCount;
+    };
+
+    std::vector<BrickGPU> m_bricks;
+
+    /*******/
+
     uint32_t m_indexCount = 0;
     std::deque<nanosecondsF> gpuTimeHistory;
 };
