@@ -30,7 +30,7 @@ namespace DrawIndexedSampleData {
 
         void updateViewUBO(const Camera &camera) {
             Mat4f camera_view = camera.getViewMatrix();
-            Mat4f camera_projection = camera.getProjectionMatrix();
+            Mat4f camera_projection = camera.getProjectionMatrix();            
             camera_projection[1][1] *= -1; // flip y coordinate
             view = camera_view;
             projection = camera_projection;
@@ -227,10 +227,14 @@ public:
         
 
         /*** Grouper les instances par type = un seul draw call par type de brique ***/
+        /*
         for (const auto &inst : m_instances) {
             m_instancesPerBrick[inst.brickTypeIndex].push_back(inst.matrix);
         }
+        */
         /*******/
+
+        
 
 
         /*** Création d'un buffer GPU par type de brique ***/
@@ -253,6 +257,36 @@ public:
     void animate(float deltaTime) override { m_camera.animate(deltaTime); }
 
     void render() override {
+
+        for (auto &vec : m_instancesPerBrick) {
+            vec.clear();
+        }
+
+        m_virtualCamera = m_camera;
+
+        Mat4f VP = m_virtualCamera.getProjectionMatrix() * m_virtualCamera.getViewMatrix();
+
+        for (const auto &inst : m_instances) {
+
+            Vec3f pos = Vec3f(inst.matrix.m3);
+
+            if (isPointVisible(pos, VP)) {
+                m_instancesPerBrick[inst.brickTypeIndex].push_back(inst.matrix);
+            }
+        }
+
+        for (size_t i = 0; i < m_bricks.size(); i++) {
+
+            if (m_instancesPerBrick[i].empty())
+                continue; 
+
+            createAndUploadBuffer(
+                *renderer(),
+                m_instanceBuffers[i],
+                m_instancesPerBrick[i],
+                "Instance Buffer " + std::to_string(i));
+        }
+
         m_viewUbo.updateViewUBO(m_camera);
 
         RHI::CommandList commandList;
@@ -290,9 +324,23 @@ public:
         m_camera.displayUI();
     }
 
+    bool isPointVisible(const Vec3f &worldPos, const Mat4f &VP) {
+        Vec4f clip = VP * Vec4f(worldPos, 1.0f);
+
+        if (clip.w == 0.0f) return false;
+
+        Vec3f ndc = Vec3f(clip) / clip.w;
+
+        return (
+            ndc.x >= -1.0f && ndc.x <= 1.0f &&
+            ndc.y >= -1.0f && ndc.y <= 1.0f &&
+            ndc.z >= -1.0f && ndc.z <= 1.0f);
+    }
+
 private:
     const std::string m_shaderPath = "src/drawSamples/DrawIndexed/shaders/";
     Camera m_camera;
+    Camera m_virtualCamera;
     DrawIndexedSampleData::ViewUBO m_viewUbo;
     RHI::PipelineDesc m_pipelineDesc;
 
