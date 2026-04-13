@@ -10,13 +10,17 @@ class Camera {
 public:
     Camera() = default;
 
+    bool _isCurrentCamera = false;
+
     // init with position and lookAt
-    void init(const Vec3f &p_position, const Vec3f &p_lookAt) {
+    void init(const Vec3f &p_position, const Vec3f &p_lookAt, bool p_currentCamera = false) {
         setPosition(p_position);
         setLookAt(p_lookAt);
         _updateVectors();
         _updateProjectionMatrix();
         _updateViewMatrix();
+
+        _isCurrentCamera = p_currentCamera; 
     }
 
     void displayUI();
@@ -58,6 +62,12 @@ public:
         rotate(p_xRel * _sensitivity, p_yRel * _sensitivity);
     }
 
+    // ==================== Camera Selection ====================
+
+    void setIsCurrentCamera(bool p_value) {
+        _isCurrentCamera = p_value;
+    }
+
     // ==================== Fields Accessors ====================
 
     const Mat4f &getViewMatrix() const { return _viewMatrix; }
@@ -70,6 +80,8 @@ public:
     float getSpeed() const { return _speed; }
     float getSmoothness() const { return _smoothness; }
     float getSensitivity() const { return _sensitivity; }
+
+    bool getIsCurrentCamera() { return _isCurrentCamera; }
 
     // ==================== Fields Setters ====================
 

@@ -25,6 +25,7 @@ namespace DrawIndexedSampleData {
         Vec4f cameraPosition;
         float near;
         float far;
+        bool currentCamera;
 
         GENERATE_UBO_FUNCTIONS(view, projection, cameraPosition, near, far)
 
@@ -46,7 +47,9 @@ public:
     std::string name() const override { return "DrawIndexed"; }
 
     void init() override {
-        m_camera.init(Vec3f(0, 0, 3), Vec3f(0));
+        m_camera.init(Vec3f(0, 0, 3), Vec3f(0), true);
+
+        m_virtualCamera.init(Vec3f(0, 0, 3), Vec3f(0));
 
         renderer()->addShaderIncludePaths(m_shaderPath);
         m_pipelineDesc.init({m_shaderPath + "draw_indexed.vert", m_shaderPath + "draw_indexed.frag"});
@@ -193,7 +196,6 @@ public:
                         z == 0 || z == depth - 1 || // mur long
                         y == 0) // sol
                         {
-
                         // Centrer la boîte avec l'espacement approprié
                         Vec3f pos = Vec3f(
                             (x - width / 2) * spacingX,
@@ -248,18 +250,58 @@ public:
     }
 
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
-    void handleEvent() override { m_camera.handleEvents(); }
-    void resize(int width, int height) override { m_camera.resize(width, height); }
-    void animate(float deltaTime) override { m_camera.animate(deltaTime); }
+    //void handleEvent() override { m_virtualCamera.handleEvents(); }
+    void handleEvent() override {
+        if (m_camera.getIsCurrentCamera()) { m_camera.handleEvents();
+        } 
+        if(m_virtualCamera.getIsCurrentCamera()) {
+            m_virtualCamera.handleEvents();
+        } else {
+            m_camera.handleEvents();
+        }
+    }
+    //void resize(int width, int height) override { m_camera.resize(width, height); }
+    void resize(int width, int height) override {
+        if (m_camera.getIsCurrentCamera()) {
+            m_camera.resize(width, height);
+        }
+        if (m_virtualCamera.getIsCurrentCamera()) {
+            m_virtualCamera.resize(width, height);
+        } else {
+            m_camera.resize(width, height);
+        }
+    }
+
+    //void animate(float deltaTime) override { m_camera.animate(deltaTime); }
+    void animate(float deltaTime) override {
+        if (m_camera.getIsCurrentCamera()) {
+            m_camera.animate(deltaTime);
+        }
+        if (m_virtualCamera.getIsCurrentCamera()) {
+            m_virtualCamera.animate(deltaTime);
+        } else {
+            m_camera.animate(deltaTime);
+        }
+    }
+
 
     void render() override {
-        m_viewUbo.updateViewUBO(m_camera);
+        //m_viewUbo.updateViewUBO(m_camera);
+
+        if (m_camera.getIsCurrentCamera()) {
+            m_viewUbo.updateViewUBO(m_camera);
+        }
+        if (m_virtualCamera.getIsCurrentCamera()) {
+            m_viewUbo.updateViewUBO(m_virtualCamera);
+        } else {
+            m_viewUbo.updateViewUBO(m_camera);
+        }
 
         RHI::CommandList commandList;
         commandList.bindPipeline(&m_pipelineDesc);
         
 
-        /*** Pour chaque type de brique, 1 draw call pour toutes les instance de ce type de brique***/
+        /*** Pour chaque type de brique, 1 draw call pour toutes les instance de ce type de brique ***/
         for (size_t i = 0; i < m_bricks.size(); i++) {
 
             auto &brick = m_bricks[i];
@@ -269,15 +311,14 @@ public:
 
             commandList.useVertexBuffer(1, 0, &m_instanceBuffers[i]); // matrices des instances
 
-            // Draw instancié 
+            // Draw instancié
             commandList.drawIndexed(
                 brick.indexCount, // nombre d'indices du mesh
                 m_instancesPerBrick[i].size(), // nombre d'instances pour cette brique
                 0, 0, 0);
         }
         /*******/
-    
-
+   
         renderer()->compileAndUseCommandList(commandList);
     }
 
@@ -290,9 +331,21 @@ public:
         m_camera.displayUI();
     }
 
+    void changeCamera() {
+        switch (
+            m_camera.getIsCurrentCamera(),
+            m_camera.setIsCurrentCamera(false);
+            m_virtualCamera.setIsCurrentCamera(true);,
+            !m_camera.getIsCurrentCamera(),
+            m_camera.setIsCurrentCamera(true);
+            m_virtualCamera.setIsCurrentCamera(false)
+                )
+    }
+
 private:
     const std::string m_shaderPath = "src/drawSamples/DrawIndexed/shaders/";
     Camera m_camera;
+    Camera m_virtualCamera;
     DrawIndexedSampleData::ViewUBO m_viewUbo;
     RHI::PipelineDesc m_pipelineDesc;
 
@@ -327,7 +380,6 @@ private:
     /*******/
 
 
-    // std::vector<BrickMatrix> m_matrices;
     std::vector<BrickInstance> m_instances;
     std::vector<std::vector<BrickMatrix> > m_instancesPerBrick;
     std::vector<RHI::BufferDesc> m_instanceBuffers;

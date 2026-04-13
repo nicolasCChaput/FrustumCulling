@@ -61,6 +61,9 @@ void Camera::handleEvents() {
     if (ImGui::IsKeyDown(ImGuiKey_D)) { moveRight(1); }
     if (ImGui::IsKeyDown(ImGuiKey_R)) { moveUp(1); }
     if (ImGui::IsKeyDown(ImGuiKey_F)) { moveUp(-1); }
+    
+    // Changement de camera
+    if (ImGui::IsKeyDown(ImGuiKey_C)) {  }
 
     if (imguiIO.MouseWheel != 0.f) {
         processMouseScroll(imguiIO.MouseWheel);
