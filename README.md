@@ -21,4 +21,12 @@ Des modifications ont aussi été apporté aux fichiers suivant pour l'implémen
 - *".\src\drawSamples\DrawIndexed\SubAppDrawIndexed.hpp"*
 - *".\src\drawSamples\DrawIndexed\shaders\draw_indexed.frag"*
 
+Finalement, afin d'être capable de voir concrètement l'implémentation du *frustum culling*, une ***caméra virtuelle*** a été implémenté.
+En gros, la scène est rendu selon le point de vue de la ***camera principale***.
+Par conséquent, la ***camera virtuelle*** sert a observé la scène rendu par le point de vue de la ***camera principale*** et de donc observé clairement le *frustum culling*.
+
+Pour cette implémentation, des modifications ont été apporté aux fichier suivant:
+- *".\src\drawSamples\DrawIndexed\SubAppDrawIndexed.hpp"*
+- *".\IMN504_TP3\src\camera.hpp"*
+
 ### Screenshot
