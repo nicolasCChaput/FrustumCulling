@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <random> // Pour le choix aléatoire de nos briques
+#include <iostream>
 
 #include "application/SubApplication.hpp"
 #include "camera.hpp"
@@ -164,9 +165,9 @@ public:
         m_instancesPerBrick.resize(m_bricks.size());
         m_instanceBuffers.resize(m_bricks.size());
 
-        int width = 10; // Nbre de brique en x
-        int height = 10; // Nbre de brique en y
-        int depth = 5; // Nbre de brique en z
+        int width = 30; // Nbre de brique en x
+        int height = 30; // Nbre de brique en y
+        int depth = 10; // Nbre de brique en z
         std::uniform_real_distribution<float> colorDist(0.0f, 1.0f);
 
 
@@ -252,23 +253,26 @@ public:
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
     //void handleEvent() override { m_virtualCamera.handleEvents(); }
     void handleEvent() override {
-        if (m_camera.getIsCurrentCamera()) { m_camera.handleEvents();
-        } 
-        if(m_virtualCamera.getIsCurrentCamera()) {
-            m_virtualCamera.handleEvents();
-        } else {
+        static bool cPressedLastFrame = false;
+        bool cPressedNow = ImGui::IsKeyDown(ImGuiKey_C);
+
+        if (cPressedNow && !cPressedLastFrame) {
+            changeCamera();
+        }
+        cPressedLastFrame = cPressedNow;
+
+        if (m_camera.getIsCurrentCamera()) {
             m_camera.handleEvents();
+        } else {
+            m_virtualCamera.handleEvents();
         }
     }
     //void resize(int width, int height) override { m_camera.resize(width, height); }
     void resize(int width, int height) override {
         if (m_camera.getIsCurrentCamera()) {
             m_camera.resize(width, height);
-        }
-        if (m_virtualCamera.getIsCurrentCamera()) {
-            m_virtualCamera.resize(width, height);
         } else {
-            m_camera.resize(width, height);
+            m_virtualCamera.resize(width, height);
         }
     }
 
@@ -276,11 +280,8 @@ public:
     void animate(float deltaTime) override {
         if (m_camera.getIsCurrentCamera()) {
             m_camera.animate(deltaTime);
-        }
-        if (m_virtualCamera.getIsCurrentCamera()) {
-            m_virtualCamera.animate(deltaTime);
         } else {
-            m_camera.animate(deltaTime);
+            m_virtualCamera.animate(deltaTime);
         }
     }
 
@@ -288,13 +289,11 @@ public:
     void render() override {
         //m_viewUbo.updateViewUBO(m_camera);
 
+        // Associer la bonne camera au shader
         if (m_camera.getIsCurrentCamera()) {
             m_viewUbo.updateViewUBO(m_camera);
-        }
-        if (m_virtualCamera.getIsCurrentCamera()) {
-            m_viewUbo.updateViewUBO(m_virtualCamera);
         } else {
-            m_viewUbo.updateViewUBO(m_camera);
+            m_viewUbo.updateViewUBO(m_virtualCamera);
         }
 
         RHI::CommandList commandList;
@@ -327,25 +326,31 @@ public:
         if (ImGui::Button("Reload Shaders")) { m_pipelineDesc.reloadShaders(); }
         displayInstrumentation("DrawIndexed", m_pipelineDesc, renderer(), gpuTimeHistory);
         ImGui::End();
+        
+        ImGui::Text("Active Camera: %s", m_camera.getIsCurrentCamera() ? "Main" : "Virtual");
 
         m_camera.displayUI();
     }
 
+    /*** Gestion du changement de camera ***/
     void changeCamera() {
-        switch (
-            m_camera.getIsCurrentCamera(),
-            m_camera.setIsCurrentCamera(false);
-            m_virtualCamera.setIsCurrentCamera(true);,
-            !m_camera.getIsCurrentCamera(),
-            m_camera.setIsCurrentCamera(true);
-            m_virtualCamera.setIsCurrentCamera(false)
-                )
+        bool mainActive = m_camera.getIsCurrentCamera();
+
+        m_camera.setIsCurrentCamera(!mainActive);
+        m_virtualCamera.setIsCurrentCamera(mainActive);
+
+        if (m_camera.getIsCurrentCamera()) {
+            std::cout << "[Camera] Switched to MAIN camera\n";
+        } else {
+            std::cout << "[Camera] Switched to VIRTUAL camera\n";
+        }
     }
+    /*******/
 
 private:
     const std::string m_shaderPath = "src/drawSamples/DrawIndexed/shaders/";
-    Camera m_camera;
-    Camera m_virtualCamera;
+    Camera m_camera; // Main camera
+    Camera m_virtualCamera; // Virtual camera
     DrawIndexedSampleData::ViewUBO m_viewUbo;
     RHI::PipelineDesc m_pipelineDesc;
 
