@@ -11,6 +11,11 @@ Nicolas Claveau-Chaput
 Sherbrooke, 17 avril 2026
 
 ---
+### Exécution
+
+Rouler ***.\src\application\Application.cpp"***
+
+---
 ### Résumé du travail fait
 Les modifications pour la création de la scène, 
 l'implémentation basé GPU et 
