@@ -30,6 +30,7 @@ Pour cette implémentation, des modifications ont été apporté aux fichier sui
 - *".\src\drawSamples\DrawIndexed\SubAppDrawIndexed.hpp"*
 - *".\src\camera.hpp"*
 
+---
 ### Références utilisé
 Pour l'implémentation du *frustum culling*, je me suis référer à ces sites webs:
 - https://learnopengl.com/Guest-Articles/2021/Scene/Frustum-Culling
