@@ -251,6 +251,7 @@ public:
     }
 
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
+
     //void handleEvent() override { m_virtualCamera.handleEvents(); }
     void handleEvent() override {
         static bool cPressedLastFrame = false;
@@ -299,8 +300,38 @@ public:
         RHI::CommandList commandList;
         commandList.bindPipeline(&m_pipelineDesc);
         
+        for (auto &vec : m_instancesPerBrick)
+            vec.clear();
 
-        /*** Pour chaque type de brique, 1 draw call pour toutes les instance de ce type de brique ***/
+        /*** Implémentation du frustum culling ***/
+        Frustum frustum = createFrustum(m_camera.getProjectionMatrix() * m_camera.getViewMatrix());
+
+        for (const auto &inst : m_instances) {
+
+            // position = translation de la matrice
+            Vec3f position = Vec3f(inst.matrix.m3);
+
+            // Distance minimale et maximale attribué au champ de vision pour savoir quand faire disparaître les briques
+            Vec3f min = position - Vec3f(6.0f);
+            Vec3f max = position + Vec3f(6.0f);
+
+            // Vérifier si la brique est dans notre intervalle de distance. Si oui, elle ne sera pas render
+            if (isBrickVisible(frustum, min, max)) {
+                m_instancesPerBrick[inst.brickTypeIndex].push_back(inst.matrix);
+            }
+        }
+        
+        // Synchronisation des instances visibles CPU -> GPU.
+        for (size_t i = 0; i < m_bricks.size(); i++) {
+            createAndUploadBuffer(
+                *renderer(),
+                m_instanceBuffers[i],
+                m_instancesPerBrick[i],
+                "Instance Buffer " + std::to_string(i));
+        }
+        /*******/
+
+        /*** DRAW: Pour chaque type de brique, 1 draw call pour toutes les instance de ce type de brique ***/
         for (size_t i = 0; i < m_bricks.size(); i++) {
 
             auto &brick = m_bricks[i];
@@ -347,6 +378,8 @@ public:
     }
     /*******/
 
+    
+
 private:
     const std::string m_shaderPath = "src/drawSamples/DrawIndexed/shaders/";
     Camera m_camera; // Main camera
@@ -384,6 +417,90 @@ private:
     };
     /*******/
 
+    /*** Structure utilisée pour tester ou est une brique par rapport au frustum de la caméra  ***/
+    struct Plan {
+        Vec3f normal;
+        float distance;
+
+        // Calcul la distance entre un point et le plan
+        float getSignedDistanceToPlane(const Vec3f &point) const {
+            return glm::dot(normal, point) + distance;
+        }
+        // Si x > 0 -> le point est devant le plan -> dans le frustum
+        // Si x < 0 -> le point est derrière le plan -> hors du frustum
+        // Si x = 0 -> le point est exactement sur le plan
+    };
+    /*******/
+
+    /*** Structure de notre frustum ***/
+    struct Frustum {
+        // Un frustum est composé de 6 plans dans le cas de notre simulation 3d soit
+        // un plan à gauche, à droite, en haut, en bas, un proche et un loin par rapport à la caméra principale
+        Plan planes[6];
+    };
+    /*******/
+
+
+    /*** Méthode pour créer notre frustum avec ses plans rempli ***/
+    Frustum createFrustum(const Mat4f &view_projection) {
+        Frustum frustum;
+
+        // Extraction des 6 plans du frustum à partir de la matrice "view projection"
+        // Chaque plan est calculer en combinant la dernière colonne avec une des colonnes principales
+
+        // gauche
+        frustum.planes[0] = {Vec3f(view_projection[0][3] + view_projection[0][0], view_projection[1][3] + view_projection[1][0], view_projection[2][3] + view_projection[2][0]), view_projection[3][3] + view_projection[3][0]};
+        
+        // droite
+        frustum.planes[1] = {Vec3f(view_projection[0][3] - view_projection[0][0], view_projection[1][3] - view_projection[1][0], view_projection[2][3] - view_projection[2][0]), view_projection[3][3] - view_projection[3][0]};
+
+        // haut
+        frustum.planes[3] = {Vec3f(view_projection[0][3] - view_projection[0][1], view_projection[1][3] - view_projection[1][1], view_projection[2][3] - view_projection[2][1]), view_projection[3][3] - view_projection[3][1]};
+
+        // bas
+        frustum.planes[2] = {Vec3f(view_projection[0][3] + view_projection[0][1], view_projection[1][3] + view_projection[1][1], view_projection[2][3] + view_projection[2][1]), view_projection[3][3] + view_projection[3][1]};
+         
+        // proche
+        frustum.planes[4] = {Vec3f(view_projection[0][3] + view_projection[0][2], view_projection[1][3] + view_projection[1][2], view_projection[2][3] + view_projection[2][2]), view_projection[3][3] + view_projection[3][2]};
+        
+        // loin
+        frustum.planes[5] = {Vec3f(view_projection[0][3] - view_projection[0][2], view_projection[1][3] - view_projection[1][2], view_projection[2][3] - view_projection[2][2]), view_projection[3][3] - view_projection[3][2]};
+
+        // On normalise les plans pour faciliter les tests de distance
+        for (auto &p : frustum.planes) {
+            float len = glm::length(p.normal);
+            if (len > 0.0f) {
+                p.normal /= len;
+                p.distance /= len;
+            }
+        }
+
+        return frustum;
+    }
+    /*******/
+
+
+    /*** Méthode pour vérifier si la brique est dans le frustum ***/
+    bool isBrickVisible(const Frustum &frustum, const Vec3f &min, const Vec3f &max) {
+        for (int i = 0; i < 6; i++) {
+            const Plan &plan = frustum.planes[i];
+
+            Vec3f positiveVertex = min;
+
+            if (plan.normal.x >= 0) positiveVertex.x = max.x;
+            if (plan.normal.y >= 0) positiveVertex.y = max.y;
+            if (plan.normal.z >= 0) positiveVertex.z = max.z;
+
+            if (plan.getSignedDistanceToPlane(positiveVertex) < 0) {
+                return false; // la brique est à l'extérieur du frustum
+            }
+        }
+        return true; // la brique est dans le frustum (et sera render)
+    }
+    /*******/
+
+
+    Vec3f halfSize = Vec3f(0.5f); // approx (ou mieux: taille réelle calculée)
 
     std::vector<BrickInstance> m_instances;
     std::vector<std::vector<BrickMatrix> > m_instancesPerBrick;
