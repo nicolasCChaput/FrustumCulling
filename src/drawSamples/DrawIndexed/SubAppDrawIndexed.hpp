@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <random> // Pour le choix aléatoire de nos briques
+#include <random> // Pour le choix aléatoire de nos briques et des couleurs
 #include <iostream>
 
 #include "application/SubApplication.hpp"
@@ -99,6 +99,7 @@ public:
 
 
         // Définitions pour les espacements entre les briques
+        // inutile dans mon implémentation, mais tout de même implémenté
         float totalX = 0.0f;
         float totalY = 0.0f;
         float totalZ = 0.0f;
@@ -252,7 +253,13 @@ public:
 
     void shutdown() override { renderer()->removeShaderIncludePaths(m_shaderPath); }
 
-    //void handleEvent() override { m_virtualCamera.handleEvents(); }
+    /*** Implémentation originale de ces méthodes de gestions de camera(pré camera virtuelle) ***/
+    // void handleEvent() override { m_virtualCamera.handleEvents(); }
+    // void resize(int width, int height) override { m_camera.resize(width, height); }
+    // void animate(float deltaTime) override { m_camera.animate(deltaTime); }
+    /*******/
+
+    /*** Implémentation modifié de ces méthodes de gestions de camera (post camera virtuelle) ***/
     void handleEvent() override {
         static bool cPressedLastFrame = false;
         bool cPressedNow = ImGui::IsKeyDown(ImGuiKey_C);
@@ -268,7 +275,7 @@ public:
             m_virtualCamera.handleEvents();
         }
     }
-    //void resize(int width, int height) override { m_camera.resize(width, height); }
+
     void resize(int width, int height) override {
         if (m_camera.getIsCurrentCamera()) {
             m_camera.resize(width, height);
@@ -277,7 +284,6 @@ public:
         }
     }
 
-    //void animate(float deltaTime) override { m_camera.animate(deltaTime); }
     void animate(float deltaTime) override {
         if (m_camera.getIsCurrentCamera()) {
             m_camera.animate(deltaTime);
@@ -285,11 +291,10 @@ public:
             m_virtualCamera.animate(deltaTime);
         }
     }
+    /*******/
 
 
     void render() override {
-        //m_viewUbo.updateViewUBO(m_camera);
-
         // Associer la bonne camera au shader
         if (m_camera.getIsCurrentCamera()) {
             m_viewUbo.updateViewUBO(m_camera);
